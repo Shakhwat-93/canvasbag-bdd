@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -29,29 +29,84 @@ interface ProductViewProps {
   relatedProducts: Product[];
 }
 
+function normalizeImageKey(url: string): string {
+  const trimmed = url.trim();
+  try {
+    if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+      const parsed = new URL(trimmed);
+      return parsed.pathname.replace(/\/{2,}/g, "/").toLowerCase();
+    }
+  } catch {
+    // Fallback to relative path normalization
+  }
+  return trimmed.split(/[?#]/)[0].replace(/\/{2,}/g, "/").toLowerCase();
+}
+
 export function ProductView({ product, reviews: initialReviews, settings, relatedProducts }: ProductViewProps) {
   const router = useRouter();
   const { addItem } = useCart();
 
   // Variants & normalization
-  const variants = product.variants || [];
+  const variants = useMemo(() => product.variants || [], [product.variants]);
   const [selectedVariantIndex, setSelectedVariantIndex] = useState(0);
   const activeVariant = variants[selectedVariantIndex] || null;
 
-  // Images & normalization
-  const rawImages = product.images || [];
+  // Unified deduplicated gallery combining product.images + variant-specific images
+  const rawImages = useMemo(() => product.images || [], [product.images]);
   const validFallback = sanitizeImageUrl(product.image || product.imageUrl, "/brand/logo.webp");
-  const productImages: string[] = rawImages
-    .map((img) => (typeof img === "object" && img !== null ? (img as any).url : img))
-    .filter((url): url is string => isValidImageUrl(url));
 
-  if (productImages.length === 0) {
-    productImages.push(validFallback);
-  }
+  const { galleryImages, variantImageIndexMap } = useMemo(() => {
+    const list: string[] = [];
+    const keyToIndex = new Map<string, number>();
 
-  const [activeImageIndex, setActiveImageIndex] = useState(0);
+    const addUnique = (rawUrl: unknown): number => {
+      if (!isValidImageUrl(rawUrl)) return -1;
+      const url = (rawUrl as string).trim();
+      const key = normalizeImageKey(url);
+      const existing = keyToIndex.get(key);
+      if (existing !== undefined) return existing;
+      const idx = list.length;
+      list.push(url);
+      keyToIndex.set(key, idx);
+      return idx;
+    };
+
+    for (const img of rawImages) {
+      const url = typeof img === "object" && img !== null ? (img as any).url : img;
+      addUnique(url);
+    }
+
+    const map = new Map<number, number>();
+    variants.forEach((v, idx) => {
+      const matchedIdx = addUnique(v?.image);
+      if (matchedIdx !== -1) {
+        map.set(idx, matchedIdx);
+      }
+    });
+
+    if (list.length === 0) {
+      list.push(validFallback);
+    }
+
+    return { galleryImages: list, variantImageIndexMap: map };
+  }, [rawImages, variants, validFallback]);
+
+  const [activeImageIndex, setActiveImageIndex] = useState<number>(
+    () => variantImageIndexMap.get(0) ?? 0
+  );
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<"description" | "specs">("description");
+
+  // Keep selected variant & main image synchronized when navigating between products
+  const prevProductIdRef = useRef<string>(product.id);
+  useEffect(() => {
+    if (prevProductIdRef.current !== product.id) {
+      prevProductIdRef.current = product.id;
+      setSelectedVariantIndex(0);
+      setActiveImageIndex(variantImageIndexMap.get(0) ?? 0);
+      setQuantity(1);
+    }
+  }, [product.id, variantImageIndexMap]);
 
   // Review Form States
   const [isReviewFormOpen, setIsReviewFormOpen] = useState(false);
@@ -95,31 +150,30 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
     }
   }, [product, activeVariant, activePrice]);
 
-  // Handle variant selection
+  // Handle variant selection — immediately switch main image to the selected color's image
   const handleSelectVariant = (index: number) => {
     setSelectedVariantIndex(index);
-    const v = variants[index];
-    if (v?.image) {
-      const matchIdx = productImages.indexOf(v.image);
-      if (matchIdx !== -1) {
-        setActiveImageIndex(matchIdx);
-      }
+    const matchedIdx = variantImageIndexMap.get(index);
+    if (matchedIdx !== undefined) {
+      setActiveImageIndex(matchedIdx);
     }
   };
 
   // Gallery Navigation
   const handlePrevImage = () => {
-    setActiveImageIndex((prev) => (prev > 0 ? prev - 1 : productImages.length - 1));
+    setActiveImageIndex((prev) => (prev > 0 ? prev - 1 : galleryImages.length - 1));
   };
 
   const handleNextImage = () => {
-    setActiveImageIndex((prev) => (prev < productImages.length - 1 ? prev + 1 : 0));
+    setActiveImageIndex((prev) => (prev < galleryImages.length - 1 ? prev + 1 : 0));
   };
 
-  // Resolved Image for Cart
-  const resolvedCartImage = isValidImageUrl(activeVariant?.image)
-    ? (activeVariant!.image as string).trim()
-    : productImages[activeImageIndex] || productImages[0] || "/brand/logo.webp";
+  // Resolved Image for Cart (matches active variant's canonical gallery image)
+  const activeVariantGalleryIdx = variantImageIndexMap.get(selectedVariantIndex);
+  const resolvedCartImage =
+    activeVariantGalleryIdx !== undefined
+      ? galleryImages[activeVariantGalleryIdx]
+      : galleryImages[activeImageIndex] || galleryImages[0] || "/brand/logo.webp";
 
   const handleAddToCart = () => {
     if (isOutOfStock) return;
@@ -227,13 +281,13 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
           <div className="space-y-4">
             <div className="relative aspect-square rounded-2xl bg-[#f8f9fa] border border-[#e5e7eb] overflow-hidden flex items-center justify-center group shadow-xs">
               <Image
-                src={productImages[activeImageIndex] || "/brand/logo.webp"}
-                alt={product.name}
+                src={galleryImages[activeImageIndex] || galleryImages[0] || "/brand/logo.webp"}
+                alt={activeVariant ? `${product.name} - ${activeVariant.name}` : product.name}
                 fill
                 priority
                 quality={90}
                 sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 750px"
-                className="object-contain p-2 sm:p-3"
+                className="object-contain p-2 sm:p-3 transition-opacity duration-200 motion-reduce:transition-none"
               />
 
               {discountPercent > 0 && (
@@ -245,7 +299,7 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
                 </div>
               )}
 
-              {productImages.length > 1 && (
+              {galleryImages.length > 1 && (
                 <>
                   <button
                     type="button"
@@ -268,9 +322,9 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
             </div>
 
             {/* Thumbnails */}
-            {productImages.length > 1 && (
+            {galleryImages.length > 1 && (
               <div className="flex gap-2.5 items-center overflow-x-auto py-1 no-scrollbar justify-center">
-                {productImages.map((imgUrl, idx) => (
+                {galleryImages.map((imgUrl, idx) => (
                   <button
                     key={idx}
                     type="button"
@@ -365,6 +419,7 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
                       <button
                         key={v.id || idx}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => handleSelectVariant(idx)}
                         className={`flex items-center gap-2 border px-4 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 active:scale-[0.98] cursor-pointer ${
                           isSelected
