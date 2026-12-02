@@ -118,6 +118,12 @@ export function Tech3DShowcaseTemplate({ page, products, settings }: TemplatePro
   const router = useRouter();
   const resolved = resolveLandingPageProductData(page, products, settings);
 
+  // Dynamic brand label & watermark derived from product name (works for TOPOMAX, VAR R01, etc.)
+  const brandShort = (resolved.db_product_name || resolved.name || "CanvasBag")
+    .replace(/\s+TWS.*$/i, "")
+    .trim();
+  const brandWatermark = brandShort.split(/\s+/).slice(0, 2).join(" ").toUpperCase() || "CANVASBAG";
+
   // Color / Variant selection (synced between Hero & Checkout Form)
   const [selectedVariantId, setSelectedVariantId] = useState<string>(
     resolved.variants[0]?.id || "default"
@@ -257,7 +263,7 @@ export function Tech3DShowcaseTemplate({ page, products, settings }: TemplatePro
             item_name: resolved.name,
             price: unitPrice,
             quantity: 1,
-            item_brand: "TOPOMAX",
+            item_brand: brandShort,
             item_variant: selectedVariant?.name || "Black",
           },
         ],
@@ -275,7 +281,7 @@ export function Tech3DShowcaseTemplate({ page, products, settings }: TemplatePro
           {
             item_id: page.product_id || page.slug || page.id,
             item_name: resolved.name,
-            item_brand: "TOPOMAX",
+            item_brand: brandShort,
             item_variant: selectedVariant?.name || "Black",
             price: bundleEffectivePrice,
             quantity: selectedBundle?.quantity || quantity,
@@ -295,7 +301,7 @@ export function Tech3DShowcaseTemplate({ page, products, settings }: TemplatePro
         {
           item_id: page.product_id || page.slug || page.id,
           item_name: resolved.name,
-          item_brand: "TOPOMAX",
+          item_brand: brandShort,
           item_variant: selectedVariant?.name || "Black",
           price: bundleEffectivePrice,
           quantity: selectedBundle?.quantity || quantity,
@@ -547,7 +553,7 @@ export function Tech3DShowcaseTemplate({ page, products, settings }: TemplatePro
                   CanvasBag
                 </span>
                 <span className="text-[10px] font-medium text-[#827970] block">
-                  TOPOMAX Official Store
+                  {brandShort} Official Store
                 </span>
               </div>
             </Link>
@@ -621,7 +627,7 @@ export function Tech3DShowcaseTemplate({ page, products, settings }: TemplatePro
                   />
                 </div>
                 <span className="text-[11px] font-bold tracking-wider uppercase text-[#827970]">
-                  TOPOMAX TW-517 • অরিজিনাল ওয়্যারলেস কালেকশন
+                  {brandShort} • অরিজিনাল ওয়্যারলেস কালেকশন
                 </span>
               </div>
 
@@ -726,7 +732,7 @@ export function Tech3DShowcaseTemplate({ page, products, settings }: TemplatePro
                       >
                         <Image
                           src={safeImageSrc(img)}
-                          alt={`TOPOMAX View ${idx + 1}`}
+                          alt={`${brandShort} View ${idx + 1}`}
                           fill
                           sizes="64px"
                           className="object-cover"
@@ -886,10 +892,12 @@ export function Tech3DShowcaseTemplate({ page, products, settings }: TemplatePro
                 SPECIAL EDITIONS
               </span>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-[#A91F25]">
-                দুটি প্রিমিয়াম কালার এডিশন
+                {resolved.variants.length > 2
+                  ? `${resolved.variants.length}টি আকর্ষণীয় কালার এডিশন`
+                  : "দুটি প্রিমিয়াম কালার এডিশন"}
               </h2>
               <p className="text-sm text-[#827970]">
-                আপনার রুচি ও স্টাইল অনুযায়ী Obsidian Black অথবা Pearl White বেছে নিন
+                আপনার রুচি ও স্টাইল অনুযায়ী পছন্দের কালারটি বেছে নিন
               </p>
             </div>
 
@@ -969,7 +977,7 @@ export function Tech3DShowcaseTemplate({ page, products, settings }: TemplatePro
           <div className="max-w-5xl mx-auto space-y-8">
             <div className="text-center max-w-2xl mx-auto space-y-2">
               <span className="text-xs font-bold uppercase tracking-widest text-[#D8AE61]">
-                WHY TOPOMAX TW-517
+                WHY {brandWatermark}
               </span>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-[#A91F25]">
                 {resolved.benefitsTitle || "কেন TOPOMAX TW-517 TWS সবার সেরা পছন্দ?"}
@@ -1121,7 +1129,7 @@ export function Tech3DShowcaseTemplate({ page, products, settings }: TemplatePro
                   step: "০১",
                   icon: ShieldCheck,
                   title: "পছন্দের কালার ও অর্ডার",
-                  desc: "Black বা White সিলেক্ট করে মাত্র ৩০ সেকেন্ডে ফর্ম পূরণ করুন।",
+                  desc: "পছন্দের কালার সিলেক্ট করে মাত্র ৩০ সেকেন্ডে অর্ডার ফর্ম পূরণ করুন।",
                 },
                 {
                   step: "০২",
@@ -1585,7 +1593,7 @@ export function Tech3DShowcaseTemplate({ page, products, settings }: TemplatePro
                   CanvasBag Bangladesh
                 </span>
                 <span className="text-[#D8AE61]">•</span>
-                <span className="text-[#F8F5EC]/80">TOPOMAX TW-517 Official</span>
+                <span className="text-[#F8F5EC]/80">{brandShort} Official</span>
               </div>
               <div className="flex items-center gap-4 text-[#F8F5EC]/85">
                 <span className="inline-flex items-center gap-1">
@@ -1628,7 +1636,7 @@ export function Tech3DShowcaseTemplate({ page, products, settings }: TemplatePro
               aria-hidden="true"
               className="select-none pointer-events-none text-center font-outfit font-black tracking-tighter text-[56px] sm:text-[96px] md:text-[128px] leading-none text-[#F8F5EC]/[0.09] py-2"
             >
-              TOPOMAX
+              {brandWatermark}
             </div>
 
             <div className="text-center text-[11px] text-[#F8F5EC]/70 border-t border-[#F8F5EC]/15 pt-5">
