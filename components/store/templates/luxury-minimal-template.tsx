@@ -182,7 +182,7 @@ export function LuxuryMinimalTemplate({ page, products, settings }: TemplateProp
         db_product_name: cleanDbName,
         price: unitPrice,
         variantId: selectedVariant?.id || "standard",
-        variantName: "Standard",
+        variantName: selectedVariant?.name || "Standard",
         image: activeImage || resolved.primaryImage,
         quantity,
       },

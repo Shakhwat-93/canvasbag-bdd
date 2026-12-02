@@ -487,6 +487,7 @@ export function LandingPageEditor({
                   >
                     <option value="high_converting">Template: High-Converting COD (Direct Response)</option>
                     <option value="modern_luxury">Template: Modern Luxury (Apple / Minimal)</option>
+                    <option value="tech_3d">Template: 3D Tech Showcase (Dark Studio)</option>
                   </select>
                 </div>
               </div>

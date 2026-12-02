@@ -160,7 +160,7 @@ export type SiteSettings = {
 
 export type LandingPageStatus = "published" | "draft";
 
-export type LandingPageTemplateId = "high_converting" | "modern_luxury" | "editorial_story";
+export type LandingPageTemplateId = "high_converting" | "modern_luxury" | "editorial_story" | "tech_3d";
 
 export type LandingPageSectionType =
   | "top_marquee"

@@ -326,7 +326,7 @@ export function HighConvertingTemplate({ page, products, settings }: TemplatePro
         db_product_name: cleanDbName,
         price: unitItemPrice,
         variantId: selectedVariant?.id || "standard",
-        variantName: "Standard",
+        variantName: selectedVariant?.name || "Standard",
         image: activeImage || resolved.primaryImage,
         quantity: bundleQty, // Pass bundle quantity (e.g. 2 so 2x badge shows)
       },

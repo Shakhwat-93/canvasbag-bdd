@@ -390,7 +390,11 @@ export function LandingPagesManager({
                       </span>
                       {lp.template && (
                         <span className="text-[10px] font-bold bg-slate-900/80 text-white px-2 py-0.5 rounded-full backdrop-blur-md">
-                          {lp.template === "modern_luxury" ? "Luxury Minimal" : "High-Converting"}
+                          {lp.template === "tech_3d"
+                            ? "3D Tech Showcase"
+                            : lp.template === "modern_luxury"
+                            ? "Luxury Minimal"
+                            : "High-Converting"}
                         </span>
                       )}
                     </div>
