@@ -48,6 +48,14 @@ export async function POST(req: NextRequest) {
     if (settings.tiktokAccessToken !== undefined) {
       settings.tiktokAccessToken = String(settings.tiktokAccessToken).trim();
     }
+    if (settings.shippingInsideDhaka !== undefined && settings.shippingInsideDhaka !== "") {
+      const n = Number(settings.shippingInsideDhaka);
+      if (Number.isFinite(n) && n >= 0) settings.shippingInsideDhaka = n;
+    }
+    if (settings.shippingOutsideDhaka !== undefined && settings.shippingOutsideDhaka !== "") {
+      const n = Number(settings.shippingOutsideDhaka);
+      if (Number.isFinite(n) && n >= 0) settings.shippingOutsideDhaka = n;
+    }
 
     const current = await supabaseCatalogService.getSettings({ forceFresh: true });
     const merged = { ...current, ...settings };

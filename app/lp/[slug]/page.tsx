@@ -64,7 +64,7 @@ export default async function DynamicLandingPage({ params, searchParams }: Landi
   const [landingPages, products, settings] = await Promise.all([
     supabaseCatalogService.getLandingPages({ forceFresh: true }),
     supabaseCatalogService.getCatalogProducts({ forceFresh: true }),
-    supabaseCatalogService.getSettings(),
+    supabaseCatalogService.getSettings({ forceFresh: true }),
   ]);
 
   const page = landingPages.find(

@@ -115,6 +115,10 @@ export async function revalidateCatalog(scope: "all" | "settings" | "products" |
     revalidatePath("/", "layout");
     revalidatePath("/");
     revalidatePath("/shop");
+    revalidatePath("/checkout");
+    revalidatePath("/cart");
+    revalidatePath("/lp", "layout");
+    revalidatePath("/product", "layout");
     revalidatePath("/facebook-catalog.xml");
     revalidatePath("/admin/meta-catalog");
   } catch (e) {

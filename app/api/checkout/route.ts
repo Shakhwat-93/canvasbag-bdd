@@ -62,10 +62,24 @@ export async function POST(req: NextRequest) {
     else if (addrLower.includes("rangpur")) city = "Rangpur";
     else if (addrLower.includes("mymensingh")) city = "Mymensingh";
 
-    // Fetch live settings for accurate delivery rates
-    const settings = await supabaseCatalogService.getSettings();
-    const shippingInside = Number(settings.shippingInsideDhaka) || 70;
-    const shippingOutside = Number(settings.shippingOutsideDhaka) || 150;
+    // Fetch live settings (always fresh) for accurate delivery rates
+    const settings = await supabaseCatalogService.getSettings({ forceFresh: true });
+    const parsedInside = Number(settings.shippingInsideDhaka);
+    const parsedOutside = Number(settings.shippingOutsideDhaka);
+    const shippingInside =
+      settings.shippingInsideDhaka !== undefined &&
+      settings.shippingInsideDhaka !== "" &&
+      Number.isFinite(parsedInside) &&
+      parsedInside >= 0
+        ? parsedInside
+        : 70;
+    const shippingOutside =
+      settings.shippingOutsideDhaka !== undefined &&
+      settings.shippingOutsideDhaka !== "" &&
+      Number.isFinite(parsedOutside) &&
+      parsedOutside >= 0
+        ? parsedOutside
+        : 150;
 
     // Calculate totals
     let subtotal = 0;

@@ -43,7 +43,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   const [products, settings] = await Promise.all([
     supabaseCatalogService.getCatalogProducts(),
-    supabaseCatalogService.getSettings(),
+    supabaseCatalogService.getSettings({ forceFresh: true }),
   ]);
 
   const product = products.find((p) => p.slug === slug);
