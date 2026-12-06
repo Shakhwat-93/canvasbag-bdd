@@ -4,10 +4,11 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ShoppingCart, Zap } from "lucide-react";
+import { ShoppingCart, Zap, Star, Flame } from "lucide-react";
 import type { Product } from "@/lib/types";
 import { useCart } from "@/components/providers/cart-provider";
 import { formatBDT, sanitizeImageUrl, isValidImageUrl } from "@/lib/format";
+import { getProductSocialProof } from "@/lib/social-proof";
 
 interface ProductCardProps {
   product: Product;
@@ -42,6 +43,9 @@ export function ProductCard({ product }: ProductCardProps) {
   if (comparePrice && Number(comparePrice) > Number(product.price)) {
     discountPct = Math.round(((Number(comparePrice) - Number(product.price)) / Number(comparePrice)) * 100);
   }
+
+  // Deterministic social proof (rating, sold count, happy customers)
+  const social = getProductSocialProof(product, product.reviewCount || 0);
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -109,13 +113,43 @@ export function ProductCard({ product }: ProductCardProps) {
           <div className="absolute top-2 right-2 bg-[#dc2626] text-white text-xs font-bold px-2 py-1 rounded-lg shadow-xs">
             {isOutOfStock ? "স্টক শেষ" : "সীমিত"}
           </div>
+
+          {/* #1 Best Seller Spotlight Badge for Money Management */}
+          {social.isTopBestSeller && (
+            <div className="absolute bottom-2 left-2 right-2 flex justify-start">
+              <span className="inline-flex items-center gap-1 bg-gradient-to-r from-amber-500 to-orange-600 text-white text-[10px] sm:text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shadow-md">
+                <Flame className="w-3 h-3 fill-white shrink-0" />
+                <span>#১ সর্বাধিক বিক্রীত</span>
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Product Info */}
         <div className="p-3">
-          <p className="text-sm font-semibold text-[#111827] line-clamp-2 leading-snug mb-1 group-hover:text-[#ff6b35] transition-colors">
+          <p className="text-sm font-semibold text-[#111827] line-clamp-2 leading-snug mb-1.5 group-hover:text-[#ff6b35] transition-colors">
             {product.name}
           </p>
+
+          {/* Rating & Sold Social Proof Row */}
+          <div className="flex items-center justify-between gap-1.5 flex-wrap mb-1.5 text-[11px]">
+            <span className="inline-flex items-center gap-0.5 font-bold text-slate-700">
+              <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
+              <span>{social.ratingLabel}</span>
+              <span className="text-slate-400 font-medium">({social.reviewCountLabelBn})</span>
+            </span>
+            <span
+              className={`inline-flex items-center gap-0.5 font-bold px-1.5 py-0.5 rounded-md ${
+                social.isTopBestSeller
+                  ? "bg-orange-50 text-[#c2410c] border border-orange-200/80"
+                  : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              {social.isTopBestSeller && <Flame className="w-2.5 h-2.5 text-[#ff6b35] shrink-0" />}
+              <span>{social.soldLabelBn} সোল্ড</span>
+            </span>
+          </div>
+
           <div className="flex items-center gap-2">
             <span
               style={{ color: "var(--price-color, #047857)" }}

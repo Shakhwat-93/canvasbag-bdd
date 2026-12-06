@@ -14,11 +14,15 @@ import {
   CheckCircle2,
   Send,
   Loader2,
+  Flame,
+  Users,
+  Award,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { Product, ProductReview, SiteSettings } from "@/lib/types";
 import { useCart } from "@/components/providers/cart-provider";
 import { formatBDT, isValidImageUrl, sanitizeImageUrl } from "@/lib/format";
+import { getProductSocialProof } from "@/lib/social-proof";
 import { trackClientEvent } from "@/lib/analytics";
 import { ProductCard } from "@/components/store/product-card";
 
@@ -122,6 +126,12 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
     activeComparePrice > activePrice
       ? Math.round(((activeComparePrice - activePrice) / activeComparePrice) * 100)
       : 0;
+
+  // Deterministic social proof (rating, sold count, happy customers)
+  const social = useMemo(
+    () => getProductSocialProof(product, initialReviews.length),
+    [product, initialReviews.length]
+  );
 
   // Stock status
   const isOutOfStock = activeVariant
@@ -351,30 +361,57 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
           {/* Column 2: Purchasing Details */}
           <div className="space-y-6">
             <div className="space-y-3 text-left">
+              {/* Top Best Seller Spotlight Pill for Money Management */}
+              {social.isTopBestSeller && (
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 border border-orange-200/90 text-[#c2410c] text-xs font-extrabold shadow-2xs">
+                  <Award className="w-4 h-4 text-[#ff6b35] shrink-0" />
+                  <span>#১ সর্বাধিক বিক্রীত প্রোডাক্ট • {social.soldLabelBn} পিস সোল্ড</span>
+                </div>
+              )}
+
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-tight">
                 {product.name}
               </h1>
 
               {/* Rating Star Summary */}
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+              <div className="flex items-center gap-2 flex-wrap text-xs font-semibold text-slate-600">
                 <div className="flex text-amber-400">
                   {[...Array(5)].map((_, i) => (
                     <Star
                       key={i}
                       className={`w-4 h-4 ${
-                        i < Math.round(product.rating || 5) ? "fill-current text-amber-400" : "text-slate-200"
+                        i < Math.round(social.rating) ? "fill-current text-amber-400" : "text-slate-200"
                       }`}
                     />
                   ))}
                 </div>
-                <span className="font-extrabold text-slate-800">{(product.rating || 5.0).toFixed(1)}</span>
-                <span className="text-slate-400">·</span>
+                <span className="font-extrabold text-slate-900 text-sm">{social.ratingLabel}</span>
+                <span className="text-slate-300">|</span>
                 <a
                   href="#reviews-section"
                   className="text-[#ff6b35] hover:underline font-extrabold transition-all cursor-pointer"
                 >
-                  {initialReviews.length || product.reviewCount || 0} রিভিউ দেখুন
+                  {social.reviewCountLabelBn} রিভিউ দেখুন
                 </a>
+              </div>
+
+              {/* Highlighted Sold & Happy Customers Social Proof Strip */}
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border ${
+                    social.isTopBestSeller
+                      ? "bg-orange-50 text-[#c2410c] border-orange-200"
+                      : "bg-slate-50 text-slate-800 border-slate-200"
+                  }`}
+                >
+                  <Flame className="w-3.5 h-3.5 text-[#ff6b35] shrink-0" />
+                  <span>সোল্ড হয়েছে: {social.soldLabelBn} পিস</span>
+                </span>
+
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  <Users className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>{social.happyCustomersLabelBn} হ্যাপি কাস্টমার</span>
+                </span>
               </div>
 
               {/* Pricing block */}
@@ -659,7 +696,7 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
         <div className="flex items-center gap-3 mb-8 px-4">
           <span className="w-1.5 h-6 bg-[#ff6b35] rounded-full shrink-0" />
           <h2 className="text-xl md:text-2xl font-extrabold text-slate-900 tracking-tight leading-normal text-left flex-1">
-            Customer Reviews ({initialReviews.length || product.reviewCount || 0})
+            Customer Reviews ({social.reviewCountLabelBn})
           </h2>
         </div>
 
@@ -669,7 +706,7 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
             <div className="p-6 rounded-3xl shadow-xs bg-white border border-[#e5e7eb] text-center space-y-4">
               <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Average Rating</h3>
               <div className="text-4xl font-black text-slate-900 font-mono">
-                {(product.rating || 5.0).toFixed(1)}
+                {social.ratingLabel}
               </div>
 
               <div className="flex justify-center text-amber-400 gap-1">
@@ -677,14 +714,14 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
                   <Star
                     key={i}
                     className={`w-5 h-5 ${
-                      i < Math.round(product.rating || 5) ? "fill-current text-amber-400" : "text-slate-200"
+                      i < Math.round(social.rating) ? "fill-current text-amber-400" : "text-slate-200"
                     }`}
                   />
                 ))}
               </div>
 
               <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                {initialReviews.length || product.reviewCount || 0} Verified Ratings
+                {social.reviewCountLabelBn} Verified Ratings • {social.happyCustomersLabelBn} Happy Customers
               </p>
 
               <button
