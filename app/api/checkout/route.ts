@@ -6,6 +6,19 @@ import { sendTikTokPurchaseEvent } from "@/lib/tiktok-capi";
 import { isValidBDPhone } from "@/lib/format";
 import type { CartItem, LocalOrder } from "@/lib/types";
 
+// In-memory 2-minute idempotency registry to prevent double-click / rapid retry duplicate orders & duplicate Pixel/CAPI Purchase events
+const DEDUPE_WINDOW_MS = 120_000;
+const recentCheckouts = new Map<string, { orderId: string; timestamp: number }>();
+
+function pruneRecentCheckouts(now: number) {
+  if (recentCheckouts.size < 200) return;
+  for (const [key, entry] of recentCheckouts.entries()) {
+    if (now - entry.timestamp > DEDUPE_WINDOW_MS) {
+      recentCheckouts.delete(key);
+    }
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -230,6 +243,68 @@ export async function POST(req: NextRequest) {
       orderSource = "Instagram";
     }
 
+    // Duplicate Submission Protection (2-minute window by phone + total + primary product)
+    const nowTs = Date.now();
+    pruneRecentCheckouts(nowTs);
+    const dedupeKey = `${cleanPhone}|${total}|${primaryProductName.trim().toLowerCase()}`;
+    const inMemoryDup = recentCheckouts.get(dedupeKey);
+    if (inMemoryDup && nowTs - inMemoryDup.timestamp < DEDUPE_WINDOW_MS) {
+      console.warn(`[Checkout] Blocked duplicate submission within 2m (in-memory) for ${cleanPhone} -> returning existing ${inMemoryDup.orderId}`);
+      return NextResponse.json(
+        {
+          success: true,
+          deduplicated: true,
+          orderId: inMemoryDup.orderId,
+          total,
+          items,
+          shippingCost: deliveryFee,
+          shippingZone,
+          subtotal,
+          discount,
+          name: name.trim(),
+          phone: cleanPhone,
+          address: address.trim(),
+          note: note || "",
+          fbp,
+        },
+        { status: 200 }
+      );
+    }
+
+    // Reserve slot immediately before async DB calls to stop concurrent double-click race conditions
+    recentCheckouts.set(dedupeKey, { orderId, timestamp: nowTs });
+
+    // Cross-instance / post-restart duplicate check against live Supabase Orders DB
+    const remoteDup = await supabaseOrdersService.findRecentDuplicateOrder(
+      cleanPhone,
+      total,
+      primaryProductName,
+      DEDUPE_WINDOW_MS
+    );
+    if (remoteDup?.id) {
+      recentCheckouts.set(dedupeKey, { orderId: remoteDup.id, timestamp: nowTs });
+      console.warn(`[Checkout] Blocked duplicate submission within 2m (remote DB) for ${cleanPhone} -> returning existing ${remoteDup.id}`);
+      return NextResponse.json(
+        {
+          success: true,
+          deduplicated: true,
+          orderId: remoteDup.id,
+          total,
+          items,
+          shippingCost: deliveryFee,
+          shippingZone,
+          subtotal,
+          discount,
+          name: name.trim(),
+          phone: cleanPhone,
+          address: address.trim(),
+          note: note || "",
+          fbp,
+        },
+        { status: 200 }
+      );
+    }
+
     const supabaseOrderData = {
       id: orderId,
       customer_name: name.trim(),
@@ -252,7 +327,15 @@ export async function POST(req: NextRequest) {
 
     const supabaseInserted = await supabaseOrdersService.insertOrder(supabaseOrderData);
     if (!supabaseInserted) {
-      console.warn(`[Supabase Orders] Direct remote insert returned false for ${orderId}, continuing with local DB.`);
+      // Release reservation so customer can safely retry; NEVER fire Pixel/CAPI Purchase for unsaved orders!
+      recentCheckouts.delete(dedupeKey);
+      console.error(`[Supabase Orders] Remote insert failed after retries for ${orderId}. Aborting checkout so no phantom Pixel Purchase is fired.`);
+      return NextResponse.json(
+        {
+          error: "অর্ডারটি সেভ করতে সাময়িক নেটওয়ার্ক সমস্যা হয়েছে। অনুগ্রহ করে কয়েক সেকেন্ড পর আবার চেষ্টা করুন।",
+        },
+        { status: 503 }
+      );
     }
 
     // 2. Write to Local SQLite DB

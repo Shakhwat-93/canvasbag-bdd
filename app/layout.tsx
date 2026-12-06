@@ -192,6 +192,23 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   if (cmd === 'trackSingle' || cmd === 'trackSingleCustom') {
                     return;
                   }
+                  // Guard 4: Prevent duplicate Purchase events (same eventID or rogue GTM Purchase without eventID)
+                  if (cmd === 'track' && args[1] === 'Purchase') {
+                    var pPayload = args[2] || {};
+                    var pOpts = args[3] || {};
+                    var pEventId = pOpts.eventID || (pPayload.order_id ? ('order_' + pPayload.order_id) : null);
+                    f.__cb_fired_purchases = f.__cb_fired_purchases || {};
+                    if (pEventId) {
+                      if (f.__cb_fired_purchases[pEventId]) {
+                        return;
+                      }
+                      f.__cb_fired_purchases[pEventId] = true;
+                      f.__cb_has_verified_purchase = true;
+                    } else if (f.__cb_has_verified_purchase) {
+                      // Block untagged/rogue Purchase calls (e.g. stray GTM tag) when verified Purchase already fired
+                      return;
+                    }
+                  }
                   n.callMethod ? n.callMethod.apply(n,arguments) : n.queue.push(arguments);
                 };
                 if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';

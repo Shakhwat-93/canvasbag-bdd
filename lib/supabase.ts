@@ -689,19 +689,78 @@ export async function getRemoteOrdersByPhone(phone: string): Promise<RemoteOrder
 }
 
 export async function insertRemoteOrder(orderData: Partial<RemoteOrder>): Promise<boolean> {
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      if (attempt > 1) {
+        await new Promise((resolve) => setTimeout(resolve, attempt * 350));
+      }
+      const res = await fetch(`${ORDERS_URL}/rest/v1/orders`, {
+        method: "POST",
+        headers: {
+          ...ordersHeaders(),
+          Prefer: "return=representation",
+        },
+        body: JSON.stringify(orderData),
+        signal: AbortSignal.timeout(8000),
+      });
+
+      if (res.ok) {
+        return true;
+      }
+
+      // 409 Conflict means this exact orderId was already inserted on a previous timed-out attempt
+      if (res.status === 409) {
+        console.warn(`[Supabase] Order ${orderData.id} already exists (409) — treating as idempotent success.`);
+        return true;
+      }
+
+      const errText = await res.text().catch(() => "");
+      console.error(`[Supabase] insertRemoteOrder attempt ${attempt}/${maxAttempts} failed (${res.status}):`, errText);
+
+      // Do not retry 4xx validation/schema errors (except 408 timeout / 429 rate limit)
+      if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
+        return false;
+      }
+    } catch (e) {
+      console.error(`[Supabase] insertRemoteOrder attempt ${attempt}/${maxAttempts} error:`, e);
+    }
+  }
+  return false;
+}
+
+export async function findRecentDuplicateOrder(
+  phone: string,
+  amount: number,
+  productName: string,
+  windowMs = 120000
+): Promise<RemoteOrder | null> {
   try {
-    const res = await fetch(`${ORDERS_URL}/rest/v1/orders`, {
-      method: "POST",
-      headers: {
-        ...ordersHeaders(),
-        Prefer: "return=representation",
-      },
-      body: JSON.stringify(orderData),
+    const cutoffIso = new Date(Date.now() - windowMs).toISOString();
+    const url =
+      `${ORDERS_URL}/rest/v1/orders?phone=eq.${encodeURIComponent(phone)}` +
+      `&amount=eq.${encodeURIComponent(String(amount))}` +
+      `&created_at=gte.${encodeURIComponent(cutoffIso)}` +
+      `&order=created_at.desc&limit=5&select=*`;
+
+    const res = await fetch(url, {
+      headers: ordersHeaders(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(4000),
     });
-    return res.ok;
+
+    if (!res.ok) return null;
+    const rows = (await res.json()) as RemoteOrder[];
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+
+    const normalizedTarget = productName.trim().toLowerCase();
+    return (
+      rows.find((r) => String(r.product_name || "").trim().toLowerCase() === normalizedTarget) ||
+      null
+    );
   } catch (e) {
-    console.error("[Supabase] insertRemoteOrder error:", e);
-    return false;
+    console.warn("[Supabase] findRecentDuplicateOrder check skipped:", e);
+    return null;
   }
 }
 
@@ -778,6 +837,7 @@ export const supabaseCatalogService = {
 
 export const supabaseOrdersService = {
   insertOrder: insertRemoteOrder,
+  findRecentDuplicateOrder,
   getOrderById: getRemoteOrderById,
   getOrdersByPhone: getRemoteOrdersByPhone,
   updateOrderStatus: updateRemoteOrderStatus,
