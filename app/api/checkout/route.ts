@@ -4,6 +4,7 @@ import { insertLocalOrder } from "@/lib/db";
 import { sendMetaPurchaseEvent } from "@/lib/meta-capi";
 import { sendTikTokPurchaseEvent } from "@/lib/tiktok-capi";
 import { isValidBDPhone } from "@/lib/format";
+import { getFreeDeliveryProductIds } from "@/lib/free-delivery";
 import type { CartItem, LocalOrder } from "@/lib/types";
 
 // In-memory 2-minute idempotency registry to prevent double-click / rapid retry duplicate orders & duplicate Pixel/CAPI Purchase events
@@ -75,8 +76,16 @@ export async function POST(req: NextRequest) {
     else if (addrLower.includes("rangpur")) city = "Rangpur";
     else if (addrLower.includes("mymensingh")) city = "Mymensingh";
 
-    // Fetch live settings (always fresh) for accurate delivery rates
-    const settings = await supabaseCatalogService.getSettings({ forceFresh: true });
+    // Fetch live settings, products & categories (always fresh) for accurate delivery rates & Free Delivery enforcement
+    const [settings, catalogProducts, catalogCategories] = await Promise.all([
+      supabaseCatalogService.getSettings({ forceFresh: true }),
+      supabaseCatalogService.getCatalogProducts({ forceFresh: true }).catch(() => []),
+      supabaseCatalogService.getCategories({ forceFresh: true }).catch(() => []),
+    ]);
+    const freeDeliveryIdSet = new Set(getFreeDeliveryProductIds(catalogProducts, catalogCategories));
+    const allItemsFreeDelivery =
+      items.length > 0 && items.every((item) => freeDeliveryIdSet.has(item.productId));
+
     const parsedInside = Number(settings.shippingInsideDhaka);
     const parsedOutside = Number(settings.shippingOutsideDhaka);
     const shippingInside =
@@ -112,9 +121,17 @@ export async function POST(req: NextRequest) {
     // Discount rule: Subtotal >= 3200 gets 250 discount
     const discount = subtotal >= 3200 ? 250 : 0;
 
-    // Free shipping rule: Subtotal >= 2500 gets free shipping, or passed explicitly from bundle
+    // Free shipping rule:
+    // 1. All items in cart are Free Delivery eligible (product or category level)
+    // 2. Subtotal >= 2500 threshold
+    // 3. Explicit LP bundle free_shipping === true
+    // Note: Mixed cart (free + regular item) with subtotal < 2500 charges standard delivery fee
     const deliveryFee =
-      body.free_shipping === true || body.delivery_fee === 0 || subtotal >= 2500 || subtotal === 0
+      allItemsFreeDelivery ||
+      body.free_shipping === true ||
+      body.delivery_fee === 0 ||
+      subtotal >= 2500 ||
+      subtotal === 0
         ? 0
         : typeof body.delivery_fee === "number"
         ? body.delivery_fee
@@ -127,14 +144,6 @@ export async function POST(req: NextRequest) {
     // Generate unique Order ID (ORD-XXXXXX)
     const orderId = "ORD-" + Math.floor(100000 + Math.random() * 900000);
     const createdAt = new Date().toISOString();
-
-    // Resolve DB product names (Custom SKU / DB Name if set, otherwise fallback to item.name)
-    let catalogProducts: any[] = [];
-    try {
-      catalogProducts = await supabaseCatalogService.getCatalogProducts();
-    } catch (e) {
-      console.warn("[Checkout] Failed to load catalog products for DB name lookup:", e);
-    }
 
     const dbNameMap = new Map<string, string>();
     for (const p of catalogProducts) {

@@ -12,6 +12,8 @@ export type Category = {
   is_active?: boolean;
   isVisible?: boolean;
   is_visible?: boolean;
+  freeDelivery?: boolean;
+  free_delivery?: boolean;
   icon?: string;
   seoTitle?: string;
   seo_title?: string;
@@ -80,6 +82,8 @@ export type Product = {
   is_best_seller?: boolean;
   isFeatured?: boolean;
   is_featured?: boolean;
+  freeDelivery?: boolean;
+  free_delivery?: boolean;
   status?: "active" | "inactive" | "draft";
   badge?: string | null;
   additionalCategorySlugs?: string[];
@@ -98,6 +102,7 @@ export type CartItem = {
   compareAtPrice?: number | null;
   variantId: string;
   variantName: string;
+  freeDelivery?: boolean;
   quantity: number;
 };
 

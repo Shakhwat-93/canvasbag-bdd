@@ -27,6 +27,8 @@ export async function POST(req: NextRequest) {
       is_active,
       isVisible,
       is_visible,
+      freeDelivery,
+      free_delivery,
       seoTitle,
       seo_title,
       seoDescription,
@@ -47,6 +49,7 @@ export async function POST(req: NextRequest) {
     const effectiveSortOrder = typeof sortOrder === "number" ? sortOrder : typeof sort_order === "number" ? sort_order : 0;
     const effectiveIsActive = isActive !== undefined ? Boolean(isActive) : is_active !== undefined ? Boolean(is_active) : true;
     const effectiveIsVisible = isVisible !== undefined ? Boolean(isVisible) : is_visible !== undefined ? Boolean(is_visible) : true;
+    const effectiveFreeDelivery = freeDelivery !== undefined ? Boolean(freeDelivery) : free_delivery !== undefined ? Boolean(free_delivery) : false;
 
     // Fetch existing categories to validate uniqueness and hierarchy cycles
     const existingCategories = await supabaseCatalogService.getCategories({ forceFresh: true });
@@ -81,6 +84,8 @@ export async function POST(req: NextRequest) {
       is_active: effectiveIsActive,
       isVisible: effectiveIsVisible,
       is_visible: effectiveIsVisible,
+      freeDelivery: effectiveFreeDelivery,
+      free_delivery: effectiveFreeDelivery,
       seoTitle: seoTitle ? String(seoTitle).trim() : seo_title ? String(seo_title).trim() : "",
       seoDescription: seoDescription ? String(seoDescription).trim() : seo_description ? String(seo_description).trim() : "",
     };
@@ -90,7 +95,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Failed to save category to Supabase" }, { status: 500 });
     }
 
-    await supabaseCatalogService.revalidateCatalog("categories");
+    await supabaseCatalogService.revalidateCatalog("all");
 
     return NextResponse.json({ success: true, category: savedCategory }, {
       headers: { "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0" },

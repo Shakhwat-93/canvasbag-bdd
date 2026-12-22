@@ -2,6 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { supabaseCatalogService } from "@/lib/supabase";
+import { enrichProductsWithFreeDelivery } from "@/lib/free-delivery";
 import { getApprovedReviews } from "@/lib/db";
 import { ProductView } from "@/components/store/product-view";
 import type { ProductReview } from "@/lib/types";
@@ -41,10 +42,13 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 export default async function ProductPage({ params }: ProductPageProps) {
   const { slug } = await params;
 
-  const [products, settings] = await Promise.all([
+  const [rawProducts, categories, settings] = await Promise.all([
     supabaseCatalogService.getCatalogProducts(),
+    supabaseCatalogService.getCategories(),
     supabaseCatalogService.getSettings({ forceFresh: true }),
   ]);
+
+  const products = enrichProductsWithFreeDelivery(rawProducts, categories);
 
   const product = products.find((p) => p.slug === slug);
   if (!product || product.status === "inactive" || product.status === "draft") {

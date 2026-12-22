@@ -13,6 +13,7 @@ interface CartContextType {
   addItem: (item: Omit<CartItem, "quantity"> & { quantity?: number }) => void;
   removeItem: (productId: string, variantId: string) => void;
   updateQuantity: (productId: string, variantId: string, quantity: number) => void;
+  keepOnlyFreeDeliveryItems: (liveFreeIds?: Set<string>) => void;
   clearCart: () => void;
   isCartOpen: boolean;
   setIsCartOpen: (open: boolean) => void;
@@ -77,6 +78,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           ...updated[existingIndex],
           quantity: newQty,
           image: updated[existingIndex].image || cleanImage,
+          ...(item.freeDelivery !== undefined ? { freeDelivery: Boolean(item.freeDelivery) } : {}),
         };
         return updated;
       }
@@ -92,6 +94,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           compareAtPrice: item.compareAtPrice,
           variantId: item.variantId || "standard",
           variantName: item.variantName || "Standard",
+          freeDelivery: Boolean(item.freeDelivery),
           image: cleanImage,
           quantity: qty,
         },
@@ -156,6 +159,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
+  const keepOnlyFreeDeliveryItems = useCallback((liveFreeIds?: Set<string>) => {
+    setItems((prev) =>
+      prev.filter((item) =>
+        liveFreeIds ? liveFreeIds.has(item.productId) : Boolean(item.freeDelivery)
+      )
+    );
+    toast.success("🚚 শুধু ফ্রি ডেলিভারি পণ্যগুলো রাখা হয়েছে — ডেলিভারি চার্জ এখন ৳০!");
+  }, []);
+
   const clearCart = useCallback(() => {
     setItems((prev) => (prev.length === 0 ? prev : []));
   }, []);
@@ -171,6 +183,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       addItem,
       removeItem,
       updateQuantity,
+      keepOnlyFreeDeliveryItems,
       clearCart,
       isCartOpen,
       setIsCartOpen,
@@ -184,6 +197,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       addItem,
       removeItem,
       updateQuantity,
+      keepOnlyFreeDeliveryItems,
       clearCart,
       isCartOpen,
       itemCount,

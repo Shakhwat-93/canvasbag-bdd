@@ -98,6 +98,7 @@ export function ProductForm({
     categoryId: initialProduct?.categoryId || categories[0]?.id || "",
     status: initialProduct?.status || "active",
     isFeatured: Boolean(initialProduct?.isFeatured || initialProduct?.is_featured),
+    freeDelivery: Boolean(initialProduct?.freeDelivery || initialProduct?.free_delivery),
     story: initialProduct?.story || "",
     benefits: initialProduct?.benefits || [],
     specs: initialProduct?.specs || [],
@@ -1815,7 +1816,7 @@ export function ProductForm({
             </p>
 
             {/* Featured Product Toggle */}
-            <div className="pt-3 border-t border-slate-100">
+            <div className="pt-3 border-t border-slate-100 space-y-2.5">
               <label className="flex items-start gap-3 cursor-pointer p-2.5 rounded-xl hover:bg-slate-50 transition-colors">
                 <input
                   type="checkbox"
@@ -1827,6 +1828,29 @@ export function ProductForm({
                   <span className="font-bold text-slate-900 text-xs block">Featured Product</span>
                   <p className="text-[11px] text-slate-400 leading-normal mt-0.5">
                     Feature this product on the homepage showcase slider.
+                  </p>
+                </div>
+              </label>
+
+              {/* Free Delivery Toggle */}
+              <label className="flex items-start gap-3 cursor-pointer p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 hover:bg-emerald-50 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={Boolean(product.freeDelivery || product.free_delivery)}
+                  onChange={(e) =>
+                    updateProduct({
+                      freeDelivery: e.target.checked,
+                      free_delivery: e.target.checked,
+                    })
+                  }
+                  className="mt-0.5 h-4 w-4 text-emerald-600 rounded border-emerald-300 accent-emerald-600"
+                />
+                <div>
+                  <span className="font-extrabold text-emerald-900 text-xs block">
+                    🚚 Free Delivery (ফ্রি ডেলিভারি)
+                  </span>
+                  <p className="text-[11px] text-emerald-700 leading-normal mt-0.5">
+                    অন করলে এই প্রোডাক্টে ছবির কর্নারে ফ্রি ডেলিভারি ব্যাজ দেখাবে এবং আলাদাভাবে অর্ডার করলে ৳০ ডেলিভারি হবে।
                   </p>
                 </div>
               </label>

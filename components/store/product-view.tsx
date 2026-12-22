@@ -17,6 +17,7 @@ import {
   Flame,
   Users,
   Award,
+  Truck,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { Product, ProductReview, SiteSettings } from "@/lib/types";
@@ -132,6 +133,7 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
     () => getProductSocialProof(product, initialReviews.length),
     [product, initialReviews.length]
   );
+  const isFreeDelivery = Boolean(product.freeDelivery || product.free_delivery);
 
   // Stock status
   const isOutOfStock = activeVariant
@@ -197,6 +199,7 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
       compareAtPrice: activeComparePrice,
       variantId: activeVariant?.id || "standard",
       variantName: activeVariant?.name || "Standard",
+      freeDelivery: isFreeDelivery,
       quantity,
     });
   };
@@ -213,6 +216,7 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
       compareAtPrice: activeComparePrice,
       variantId: activeVariant?.id || "standard",
       variantName: activeVariant?.name || "Standard",
+      freeDelivery: isFreeDelivery,
       quantity,
     });
     router.push("/checkout");
@@ -306,6 +310,13 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
                   className="absolute top-4 left-4 text-white font-bold text-xs px-2.5 py-1 rounded-lg animate-pulse-badge z-10 shadow-xs"
                 >
                   <span>{discountPercent}</span>% ছাড়
+                </div>
+              )}
+
+              {isFreeDelivery && (
+                <div className="absolute top-4 right-4 z-10 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-extrabold text-xs px-3 py-1.5 rounded-xl shadow-md flex items-center gap-1.5 border border-emerald-300/50">
+                  <Truck className="w-3.5 h-3.5 shrink-0" />
+                  <span>ফ্রি ডেলিভারি</span>
                 </div>
               )}
 
@@ -415,7 +426,7 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
               </div>
 
               {/* Pricing block */}
-              <div className="flex items-center gap-3.5 py-2 border-y border-[#e5e7eb]">
+              <div className="flex items-center gap-3.5 py-2 border-y border-[#e5e7eb] flex-wrap">
                 <span
                   style={{ color: "var(--price-color, #12b76a)" }}
                   className="text-3xl font-bold"
@@ -436,6 +447,26 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
                   </span>
                 )}
               </div>
+
+              {/* Prominent Free Delivery Highlight Banner */}
+              {isFreeDelivery && (
+                <div className="rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-600 text-white p-3.5 sm:p-4 shadow-md flex items-center gap-3 border border-emerald-400/40">
+                  <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                    <Truck className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-black tracking-tight flex items-center gap-1.5 flex-wrap">
+                      <span>🎉 সারাদেশে সম্পূর্ণ ফ্রি হোম ডেলিভারি!</span>
+                      <span className="bg-amber-300 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full">
+                        ডেলিভারি চার্জ ৳০
+                      </span>
+                    </p>
+                    <p className="text-[11px] text-emerald-50 font-medium mt-0.5 leading-snug">
+                      এই পণ্যটি আলাদাভাবে অর্ডার করলে ঢাকার ভেতরে ও বাইরে কোনো ডেলিভারি চার্জ লাগবে না।
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Variants Selector */}
@@ -519,10 +550,15 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
                     type="button"
                     disabled={isOutOfStock}
                     onClick={handleBuyNow}
-                    className="h-12 bg-gradient-to-r from-[#ff804e] to-[#ff6b35] hover:from-[#ff6b35] hover:to-[#e55520] text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="h-12 bg-gradient-to-r from-[#ff804e] to-[#ff6b35] hover:from-[#ff6b35] hover:to-[#e55520] text-white font-bold text-sm rounded-xl flex items-center justify-center gap-1.5 px-2 transition-all active:scale-[0.98] cursor-pointer shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <Zap className="w-4 h-4 fill-white text-white" />
-                    <span>{isOutOfStock ? "স্টক আউট" : "এখনি অর্ডার করুন"}</span>
+                    <Zap className="w-4 h-4 fill-white text-white shrink-0" />
+                    <span className="truncate">{isOutOfStock ? "স্টক আউট" : "এখনি অর্ডার করুন"}</span>
+                    {!isOutOfStock && isFreeDelivery && (
+                      <span className="hidden sm:inline-flex items-center bg-emerald-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-md shrink-0 shadow-2xs">
+                        ফ্রি ডেলিভারি
+                      </span>
+                    )}
                   </button>
 
                   {/* Order via WhatsApp */}
@@ -565,9 +601,18 @@ export function ProductView({ product, reviews: initialReviews, settings, relate
             <div className="border border-[#e5e7eb] bg-[#f8f9fa] p-4.5 rounded-2xl space-y-3.5 text-xs font-semibold text-slate-700 leading-relaxed text-left">
               <div className="space-y-1">
                 <p className="text-slate-900 font-bold text-sm flex items-center gap-1.5">🛵 ডেলিভারি চার্জ:</p>
-                <p className="text-xs pl-6 text-slate-600 font-medium leading-normal">
-                  ঢাকার মধ্যে {settings.shippingInsideDhaka || 70} টাকা, ঢাকার বাইরে {settings.shippingOutsideDhaka || 150} টাকা!
-                </p>
+                {isFreeDelivery ? (
+                  <p className="text-xs pl-6 text-emerald-700 font-extrabold leading-normal">
+                    🎉 সারাদেশে সম্পূর্ণ ফ্রি হোম ডেলিভারি (৳০)!{" "}
+                    <span className="text-slate-500 font-medium">
+                      (অন্য রেগুলার প্রোডাক্টের সাথে অর্ডার করলে রেগুলার ডেলিভারি চার্জ প্রযোজ্য হবে)
+                    </span>
+                  </p>
+                ) : (
+                  <p className="text-xs pl-6 text-slate-600 font-medium leading-normal">
+                    ঢাকার মধ্যে {settings.shippingInsideDhaka || 70} টাকা, ঢাকার বাইরে {settings.shippingOutsideDhaka || 150} টাকা!
+                  </p>
+                )}
               </div>
               <div className="space-y-1">
                 <p className="text-slate-900 font-bold text-sm flex items-center gap-1.5">💵 সম্পূর্ণ ক্যাশ অন ডেলিভারি:</p>

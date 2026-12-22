@@ -1,6 +1,7 @@
 import type { Product, Category, SiteSettings } from "./types";
 import { supabaseCatalogService } from "./supabase";
 import { getRealProductSalesStats } from "./sales-ranking";
+import { enrichProductsWithFreeDelivery } from "./free-delivery";
 import {
   buildCategoryTree,
   getCategoryDescendantSlugs,
@@ -51,7 +52,10 @@ export async function getSortedProducts(categorySlug: string = "all"): Promise<P
     supabaseCatalogService.getCategories(),
   ]);
 
-  const activeProducts = products.filter((p) => p.status !== "inactive" && p.status !== "draft");
+  const activeProducts = enrichProductsWithFreeDelivery(
+    products.filter((p) => p.status !== "inactive" && p.status !== "draft"),
+    categories
+  );
 
   if (categorySlug !== "all") {
     // Collect target slug and all descendant slugs for rollup support
@@ -75,8 +79,14 @@ export async function getSortedProducts(categorySlug: string = "all"): Promise<P
  * Get Top Selling products derived strictly from real customer sales data
  */
 export async function getTopSellingProducts(limit = 8): Promise<Product[]> {
-  const products = await supabaseCatalogService.getCatalogProducts();
-  const activeProducts = products.filter((p) => p.status !== "inactive" && p.status !== "draft");
+  const [products, categories] = await Promise.all([
+    supabaseCatalogService.getCatalogProducts(),
+    supabaseCatalogService.getCategories(),
+  ]);
+  const activeProducts = enrichProductsWithFreeDelivery(
+    products.filter((p) => p.status !== "inactive" && p.status !== "draft"),
+    categories
+  );
 
   try {
     const salesStats = await getRealProductSalesStats(activeProducts);
@@ -121,8 +131,14 @@ export async function getTopSellingProducts(limit = 8): Promise<Product[]> {
  * Get New Arrivals ordered by newest creation date / timestamp
  */
 export async function getNewArrivals(limit = 8): Promise<Product[]> {
-  const products = await supabaseCatalogService.getCatalogProducts();
-  const activeProducts = products.filter((p) => p.status !== "inactive" && p.status !== "draft");
+  const [products, categories] = await Promise.all([
+    supabaseCatalogService.getCatalogProducts(),
+    supabaseCatalogService.getCategories(),
+  ]);
+  const activeProducts = enrichProductsWithFreeDelivery(
+    products.filter((p) => p.status !== "inactive" && p.status !== "draft"),
+    categories
+  );
 
   return [...activeProducts]
     .sort((a, b) => {
@@ -179,8 +195,9 @@ export async function getHomepageCategorySections(): Promise<HomepageCategorySec
     return [];
   }
 
-  const activeProducts = products.filter(
-    (p) => p.status !== "inactive" && p.status !== "draft"
+  const activeProducts = enrichProductsWithFreeDelivery(
+    products.filter((p) => p.status !== "inactive" && p.status !== "draft"),
+    categories
   );
 
   const sections: HomepageCategorySection[] = [];
@@ -231,8 +248,14 @@ export async function getHomepageCategorySections(): Promise<HomepageCategorySec
  * Get Featured Products manually configured by admin
  */
 export async function getFeaturedProducts(limit = 8): Promise<Product[]> {
-  const products = await supabaseCatalogService.getCatalogProducts();
-  const activeProducts = products.filter((p) => p.status !== "inactive" && p.status !== "draft");
+  const [products, categories] = await Promise.all([
+    supabaseCatalogService.getCatalogProducts(),
+    supabaseCatalogService.getCategories(),
+  ]);
+  const activeProducts = enrichProductsWithFreeDelivery(
+    products.filter((p) => p.status !== "inactive" && p.status !== "draft"),
+    categories
+  );
 
   const featured = activeProducts.filter(
     (p) => p.isFeatured || p.is_featured || (p.badge && p.badge.toLowerCase().includes("featured"))
@@ -250,7 +273,10 @@ export async function getCategoryTreeData(): Promise<CategoryTreeNode[]> {
     supabaseCatalogService.getCatalogProducts(),
   ]);
 
-  const activeProducts = products.filter((p) => p.status !== "inactive" && p.status !== "draft");
+  const activeProducts = enrichProductsWithFreeDelivery(
+    products.filter((p) => p.status !== "inactive" && p.status !== "draft"),
+    categories
+  );
   return buildCategoryTree(categories, activeProducts);
 }
 

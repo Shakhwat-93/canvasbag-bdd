@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ShoppingCart, Zap, Star, Flame } from "lucide-react";
+import { ShoppingCart, Zap, Star, Flame, Truck } from "lucide-react";
 import type { Product } from "@/lib/types";
 import { useCart } from "@/components/providers/cart-provider";
 import { formatBDT, sanitizeImageUrl, isValidImageUrl } from "@/lib/format";
@@ -46,6 +46,7 @@ export function ProductCard({ product }: ProductCardProps) {
 
   // Deterministic social proof (rating, sold count, happy customers)
   const social = getProductSocialProof(product, product.reviewCount || 0);
+  const isFreeDelivery = Boolean(product.freeDelivery || product.free_delivery);
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -61,6 +62,7 @@ export function ProductCard({ product }: ProductCardProps) {
       compareAtPrice: comparePrice,
       variantId: firstInStockVariant?.id || "standard",
       variantName: firstInStockVariant?.name || "Standard",
+      freeDelivery: isFreeDelivery,
       quantity: 1,
     });
     setIsCartOpen(true);
@@ -80,6 +82,7 @@ export function ProductCard({ product }: ProductCardProps) {
       compareAtPrice: comparePrice,
       variantId: firstInStockVariant?.id || "standard",
       variantName: firstInStockVariant?.name || "Standard",
+      freeDelivery: isFreeDelivery,
       quantity: 1,
     });
     router.push("/checkout");
@@ -109,10 +112,21 @@ export function ProductCard({ product }: ProductCardProps) {
             </div>
           )}
 
-          {/* Limited Stock Badge */}
-          <div className="absolute top-2 right-2 bg-[#dc2626] text-white text-xs font-bold px-2 py-1 rounded-lg shadow-xs">
-            {isOutOfStock ? "স্টক শেষ" : "সীমিত"}
-          </div>
+          {/* Upper-Right Corner Badge: Highlighted Free Delivery or Stock Status */}
+          {isOutOfStock ? (
+            <div className="absolute top-2 right-2 bg-[#dc2626] text-white text-xs font-bold px-2 py-1 rounded-lg shadow-xs">
+              স্টক শেষ
+            </div>
+          ) : isFreeDelivery ? (
+            <div className="absolute top-2 right-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-[10px] sm:text-[11px] font-extrabold px-2.5 py-1 rounded-lg shadow-md flex items-center gap-1 border border-emerald-300/40">
+              <Truck className="w-3 h-3 shrink-0" />
+              <span>ফ্রি ডেলিভারি</span>
+            </div>
+          ) : (
+            <div className="absolute top-2 right-2 bg-[#dc2626] text-white text-xs font-bold px-2 py-1 rounded-lg shadow-xs">
+              সীমিত
+            </div>
+          )}
 
           {/* #1 Best Seller Spotlight Badge for Money Management */}
           {social.isTopBestSeller && (

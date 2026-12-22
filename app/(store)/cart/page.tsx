@@ -74,6 +74,11 @@ export default function CartPage() {
                       {item.variantName && item.variantName !== "Standard" && (
                         <p className="text-xs text-slate-500 font-medium mt-0.5">{item.variantName}</p>
                       )}
+                      {item.freeDelivery && (
+                        <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold">
+                          🚚 ফ্রি ডেলিভারি
+                        </span>
+                      )}
                     </div>
                     <button
                       type="button"

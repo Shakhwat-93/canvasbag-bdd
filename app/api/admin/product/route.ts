@@ -29,6 +29,8 @@ export async function POST(req: NextRequest) {
       is_best_seller,
       isFeatured,
       is_featured,
+      freeDelivery,
+      free_delivery,
       status,
       additionalCategorySlugs,
       benefits,
@@ -120,6 +122,13 @@ export async function POST(req: NextRequest) {
         ? Boolean(is_featured)
         : false;
 
+    const effectiveFreeDelivery =
+      freeDelivery !== undefined
+        ? Boolean(freeDelivery)
+        : free_delivery !== undefined
+        ? Boolean(free_delivery)
+        : false;
+
     const effectiveStatus = status === "inactive" || status === "draft" ? status : "active";
 
     // Format clean images array
@@ -148,6 +157,8 @@ export async function POST(req: NextRequest) {
       is_best_seller: effectiveIsBestSeller,
       isFeatured: effectiveIsFeatured,
       is_featured: effectiveIsFeatured,
+      freeDelivery: effectiveFreeDelivery,
+      free_delivery: effectiveFreeDelivery,
       status: effectiveStatus,
       additionalCategorySlugs: Array.isArray(additionalCategorySlugs) ? additionalCategorySlugs : [],
       benefits: Array.isArray(benefits) ? benefits.map((b: any) => String(b).trim()).filter(Boolean) : [],
@@ -194,7 +205,7 @@ export async function PATCH(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { id, status, isFeatured, isBestSeller } = body;
+    const { id, status, isFeatured, isBestSeller, freeDelivery, free_delivery } = body;
 
     if (!id) {
       return NextResponse.json({ error: "Product ID is required" }, { status: 400 });
@@ -221,6 +232,12 @@ export async function PATCH(req: NextRequest) {
         : {}),
       ...(isBestSeller !== undefined
         ? { isBestSeller: Boolean(isBestSeller), is_best_seller: Boolean(isBestSeller) }
+        : {}),
+      ...(freeDelivery !== undefined || free_delivery !== undefined
+        ? {
+            freeDelivery: Boolean(freeDelivery ?? free_delivery),
+            free_delivery: Boolean(freeDelivery ?? free_delivery),
+          }
         : {}),
       updatedAt: new Date().toISOString(),
     };

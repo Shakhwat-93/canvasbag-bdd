@@ -216,6 +216,11 @@ function CategoryNodeRow({
               >
                 {isVisible ? "In Menu" : "Hidden"}
               </span>
+              {(node.freeDelivery || node.free_delivery) && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-md whitespace-nowrap bg-emerald-600 text-white shadow-2xs">
+                  🚚 Free Delivery
+                </span>
+              )}
             </div>
 
             {/* Action Buttons Toolbar */}
@@ -1098,6 +1103,27 @@ export function CategoriesManager({ initialCategories, initialProducts }: Catego
                   <div>
                     <span className="font-bold text-slate-800">Visible in Navigation</span>
                     <p className="text-[10px] text-slate-400">Shows in header navbar and category menus</p>
+                  </div>
+                </label>
+
+                <label className="sm:col-span-2 flex items-center gap-2.5 cursor-pointer p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingCategory.freeDelivery || editingCategory.free_delivery)}
+                    onChange={(e) =>
+                      setEditingCategory({
+                        ...editingCategory,
+                        freeDelivery: e.target.checked,
+                        free_delivery: e.target.checked,
+                      })
+                    }
+                    className="h-4 w-4 text-emerald-600 rounded border-emerald-300 accent-emerald-600"
+                  />
+                  <div>
+                    <span className="font-extrabold text-emerald-900">🚚 Free Delivery (ফ্রি ডেলিভারি ক্যাটাগরি)</span>
+                    <p className="text-[10px] text-emerald-700">
+                      অন করলে এই ক্যাটাগরির সব প্রোডাক্টে অটোমেটিক ফ্রি ডেলিভারি ব্যাজ ও ৳০ ডেলিভারি চালু হবে
+                    </p>
                   </div>
                 </label>
               </div>

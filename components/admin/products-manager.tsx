@@ -63,6 +63,7 @@ export function ProductsManager({ initialCategories, initialProducts }: Products
 
   // Status toggle state
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [togglingFreeId, setTogglingFreeId] = useState<string | null>(null);
 
   // Filtered & Sorted products
   const displayedProducts = useMemo(() => {
@@ -291,6 +292,56 @@ export function ProductsManager({ initialCategories, initialProducts }: Products
       }
       return next;
     });
+  };
+
+  const handleToggleFreeDelivery = async (productToToggle: Product) => {
+    const isCurrentlyFree = Boolean(productToToggle.freeDelivery || productToToggle.free_delivery);
+    const nextFree = !isCurrentlyFree;
+
+    setTogglingFreeId(productToToggle.id);
+    setProducts((prev) =>
+      prev.map((p) =>
+        p.id === productToToggle.id
+          ? { ...p, freeDelivery: nextFree, free_delivery: nextFree }
+          : p
+      )
+    );
+
+    try {
+      const res = await fetch("/api/admin/product", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: productToToggle.id, freeDelivery: nextFree }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        if (nextFree) {
+          toast.success(`🚚 "${productToToggle.name}"-এ ফ্রি ডেলিভারি চালু হয়েছে!`);
+        } else {
+          toast.info(`"${productToToggle.name}"-এর ফ্রি ডেলিভারি বন্ধ করা হয়েছে।`);
+        }
+      } else {
+        setProducts((prev) =>
+          prev.map((p) =>
+            p.id === productToToggle.id
+              ? { ...p, freeDelivery: isCurrentlyFree, free_delivery: isCurrentlyFree }
+              : p
+          )
+        );
+        toast.error(data.error || "ফ্রি ডেলিভারি পরিবর্তন ব্যর্থ হয়েছে");
+      }
+    } catch {
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.id === productToToggle.id
+            ? { ...p, freeDelivery: isCurrentlyFree, free_delivery: isCurrentlyFree }
+            : p
+        )
+      );
+      toast.error("নেটওয়ার্ক ত্রুটির কারণে পরিবর্তন করা যায়নি");
+    } finally {
+      setTogglingFreeId(null);
+    }
   };
 
   const handleToggleProductStatus = async (productToToggle: Product) => {
@@ -649,28 +700,49 @@ export function ProductsManager({ initialCategories, initialProducts }: Products
                       )}
                     </td>
                     <td className="py-3 text-center">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleProductStatus(p)}
-                        disabled={togglingId === p.id}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer border select-none disabled:opacity-50 ${
-                          isActive
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
-                            : "bg-slate-100 text-slate-500 border-slate-300 hover:bg-slate-200"
-                        }`}
-                        title={isActive ? "ক্লিক করে অফ (হাইড) করুন" : "ক্লিক করে অন (লাইভ) করুন"}
-                      >
-                        {togglingId === p.id ? (
-                          <Loader2 className="w-3 h-3 animate-spin text-slate-500" />
-                        ) : (
-                          <span
-                            className={`w-2 h-2 rounded-full transition-transform ${
-                              isActive ? "bg-emerald-600 ring-2 ring-emerald-300/60" : "bg-slate-400"
-                            }`}
-                          />
-                        )}
-                        <span>{isActive ? "অন (Active)" : "অফ (Hidden)"}</span>
-                      </button>
+                      <div className="flex flex-col items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleProductStatus(p)}
+                          disabled={togglingId === p.id}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer border select-none disabled:opacity-50 ${
+                            isActive
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
+                              : "bg-slate-100 text-slate-500 border-slate-300 hover:bg-slate-200"
+                          }`}
+                          title={isActive ? "ক্লিক করে অফ (হাইড) করুন" : "ক্লিক করে অন (লাইভ) করুন"}
+                        >
+                          {togglingId === p.id ? (
+                            <Loader2 className="w-3 h-3 animate-spin text-slate-500" />
+                          ) : (
+                            <span
+                              className={`w-2 h-2 rounded-full transition-transform ${
+                                isActive ? "bg-emerald-600 ring-2 ring-emerald-300/60" : "bg-slate-400"
+                              }`}
+                            />
+                          )}
+                          <span>{isActive ? "অন (Active)" : "অফ (Hidden)"}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleToggleFreeDelivery(p)}
+                          disabled={togglingFreeId === p.id}
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold transition-all cursor-pointer border select-none disabled:opacity-50 ${
+                            p.freeDelivery || p.free_delivery
+                              ? "bg-emerald-600 text-white border-emerald-700 hover:bg-emerald-700 shadow-2xs"
+                              : "bg-white text-slate-500 border-slate-200 hover:border-emerald-300 hover:text-emerald-700"
+                          }`}
+                          title="ক্লিক করে ফ্রি ডেলিভারি অন/অফ করুন"
+                        >
+                          {togglingFreeId === p.id ? (
+                            <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                          ) : (
+                            <span>🚚</span>
+                          )}
+                          <span>{p.freeDelivery || p.free_delivery ? "Free Delivery ON" : "Free Delivery OFF"}</span>
+                        </button>
+                      </div>
                     </td>
                     <td className="py-3 text-right">
                       <div className="flex items-center justify-end gap-1.5">
@@ -739,6 +811,18 @@ export function ProductsManager({ initialCategories, initialProducts }: Products
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1">
                       <h3 className="text-sm font-bold text-slate-900 truncate">{p.name}</h3>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleFreeDelivery(p)}
+                        disabled={togglingFreeId === p.id}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border transition-all cursor-pointer shrink-0 select-none disabled:opacity-50 ${
+                          p.freeDelivery || p.free_delivery
+                            ? "bg-emerald-600 text-white border-emerald-700"
+                            : "bg-white text-slate-500 border-slate-200"
+                        }`}
+                      >
+                        <span>🚚 {p.freeDelivery || p.free_delivery ? "Free" : "Paid"}</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleToggleProductStatus(p)}

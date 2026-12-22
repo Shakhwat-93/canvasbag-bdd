@@ -1,28 +1,31 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ShoppingBag, Minus, Plus, Trash2, Zap, Phone, AlertCircle, Loader2, CheckCircle2 } from "lucide-react";
+import { ShoppingBag, Minus, Plus, Trash2, Zap, Phone, AlertCircle, Loader2, CheckCircle2, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { useCart } from "@/components/providers/cart-provider";
 import { formatBDT, isValidBDPhone } from "@/lib/format";
+import { evaluateCartShipping } from "@/lib/free-delivery";
 import { trackClientEvent } from "@/lib/analytics";
 
 interface CheckoutClientProps {
   shippingInsideFee: number;
   shippingOutsideFee: number;
+  freeDeliveryProductIds?: string[];
   supportPhone?: string;
 }
 
 export function CheckoutClient({
   shippingInsideFee,
   shippingOutsideFee,
+  freeDeliveryProductIds = [],
   supportPhone = "01942212267",
 }: CheckoutClientProps) {
   const router = useRouter();
-  const { items, updateQuantity, removeItem, subtotal } = useCart();
+  const { items, updateQuantity, removeItem, keepOnlyFreeDeliveryItems, subtotal } = useCart();
 
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
@@ -32,14 +35,24 @@ export function CheckoutClient({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [phoneError, setPhoneError] = useState("");
 
-  // Calculation rules using live admin-configured shipping rates
+  const freeDeliverySet = useMemo(() => new Set(freeDeliveryProductIds), [freeDeliveryProductIds]);
+
+  // Calculation rules using live admin-configured shipping rates & product/category Free Delivery rules
   const discount = subtotal >= 3200 ? 250 : 0;
-  const isFreeShipping = subtotal >= 2500 && subtotal > 0;
-  const deliveryFee = isFreeShipping
-    ? 0
-    : shippingZone === "Inside Dhaka"
-    ? shippingInsideFee
-    : shippingOutsideFee;
+  const shippingEval = useMemo(
+    () =>
+      evaluateCartShipping({
+        items,
+        subtotal,
+        shippingZone,
+        shippingInsideFee,
+        shippingOutsideFee,
+        liveFreeDeliveryIds: freeDeliverySet,
+      }),
+    [items, subtotal, shippingZone, shippingInsideFee, shippingOutsideFee, freeDeliverySet]
+  );
+  const isFreeShipping = shippingEval.isFreeShipping;
+  const deliveryFee = shippingEval.deliveryFee;
   const total = Math.max(subtotal + deliveryFee - discount, 0);
 
   // Trigger begin_checkout strictly once per checkout session
@@ -411,6 +424,12 @@ export function CheckoutClient({
                       {item.variantName && item.variantName !== "Standard" && (
                         <p className="text-[11px] text-slate-500 font-medium">{item.variantName}</p>
                       )}
+                      {freeDeliverySet.has(item.productId) && (
+                        <span className="inline-flex items-center gap-1 mt-0.5 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold">
+                          <Truck className="w-2.5 h-2.5 shrink-0" />
+                          <span>ফ্রি ডেলিভারি</span>
+                        </span>
+                      )}
                       <div className="flex items-center gap-1 border border-[#e5e7eb] rounded-lg bg-white p-0.5 mt-1.5 w-fit">
                         <button
                           type="button"
@@ -507,10 +526,45 @@ export function CheckoutClient({
                   </label>
                 </div>
 
-                {/* Free Shipping Announcement */}
-                {isFreeShipping && (
+                {/* Free Shipping / Mixed-Cart Status Announcement */}
+                {shippingEval.reason === "all_items_free" && (
+                  <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 text-xs font-extrabold text-emerald-800 text-center flex items-center justify-center gap-1.5">
+                    <Truck className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>🎉 আপনার অর্ডারে সম্পূর্ণ ফ্রি হোম ডেলিভারি প্রযোজ্য হয়েছে (৳০)!</span>
+                  </div>
+                )}
+
+                {shippingEval.reason === "subtotal_threshold" && (
                   <div className="p-2.5 bg-emerald-50 rounded-xl border border-emerald-200 text-xs font-bold text-emerald-700 text-center">
                     🎉 ২৫০০+ অর্ডারে পাচ্ছেন সম্পূর্ণ ফ্রি হোম ডেলিভারি!
+                  </div>
+                )}
+
+                {shippingEval.isMixedCart && (
+                  <div className="p-3.5 bg-amber-50 rounded-2xl border border-amber-200/90 space-y-2.5 text-left">
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div className="text-xs text-amber-950 leading-relaxed">
+                        <p className="font-extrabold">
+                          ফ্রি ডেলিভারি ও রেগুলার পণ্য একসাথে রয়েছে
+                        </p>
+                        <p className="text-[11px] text-amber-800 mt-0.5 font-medium">
+                          আপনার কার্টে{" "}
+                          <strong className="text-emerald-800">
+                            {shippingEval.freeItems.map((i) => i.name).join(", ")}
+                          </strong>{" "}
+                          পণ্যটি ফ্রি ডেলিভারির। কিন্তু অন্য রেগুলার পণ্যের সাথে একসাথে অর্ডার করলে রেগুলার ডেলিভারি চার্জ প্রযোজ্য হবে। আলাদাভাবে নিলে সম্পূর্ণ <strong>৳০ ফ্রি ডেলিভারি</strong> পাবেন!
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => keepOnlyFreeDeliveryItems(freeDeliverySet)}
+                      className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
+                    >
+                      <Truck className="w-3.5 h-3.5 shrink-0" />
+                      <span>শুধু ফ্রি ডেলিভারি পণ্যটি আলাদা অর্ডার করুন (৳০ ডেলিভারি)</span>
+                    </button>
                   </div>
                 )}
 
